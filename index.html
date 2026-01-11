@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  
+  <!-- PWA / iOS optymalizacje -->
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Amex Gold" />
+  
+  <title>American Express</title>
+  
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
+  
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#000;height:100vh;overflow:hidden}
+    .container{width:100%;max-width:390px;height:100vh;margin:0 auto;background:#000;position:relative;overflow:hidden}
+    .screen{position:absolute;inset:0;display:none;flex-direction:column}
+    .screen.active{display:flex}
+    
+    /* LOGIN */
+    #login{background:#fff;color:#000;padding:60px 24px 24px}
+    .amex-logo{text-align:center;color:#003087;font-size:28px;font-weight:700;margin-bottom:48px}
+    .login-box{flex:1;padding:0 16px}
+    .field{margin-bottom:28px}
+    .label{font-size:14px;font-weight:600;margin-bottom:8px;color:#222}
+    input{width:100%;padding:14px 16px;border:1px solid #ccc;border-radius:10px;font-size:17px}
+    .login-btn{width:100%;background:#0066cc;color:#fff;border:none;border-radius:12px;padding:16px;font-size:18px;font-weight:600;cursor:pointer}
+    .login-btn:disabled{background:#aaa;cursor:not-allowed}
+    .forgot,.cancel{color:#0066cc;text-align:center;font-size:16px;cursor:pointer;margin:12px 0}
+    #lock-message{text-align:center;color:#d32f2f;font-size:15px;font-weight:600;margin-top:16px;display:none}
+    
+    /* DASHBOARD */
+    #dashboard{background:#f8f9fa;position:relative}
+    .sticky-header{position:fixed;top:0;left:0;right:0;max-width:390px;margin:0 auto;height:70px;background:rgba(10,37,64,.94);backdrop-filter:blur(16px);color:#fff;display:flex;align-items:center;padding:0 16px;z-index:1000;opacity:0;transform:translateY(-100%);transition:all .3s ease;cursor:pointer}
+    .sticky-header.visible{opacity:1;transform:translateY(0)}
+    .sticky-card-mini{width:54px;height:34px;border-radius:6px;overflow:hidden;background:linear-gradient(135deg,#001f5c,#0a2540)}
+    .sticky-card-mini img{width:100%;height:100%;object-fit:cover}
+    .header{background:linear-gradient(to bottom,#001f5c,#001a4d);padding:44px 16px 40px;text-align:center}
+    .card-container{width:100%;max-width:340px;height:210px;margin:0 auto 40px;border-radius:16px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.7);position:relative;background:#001f5c;cursor:pointer;border:1px solid rgba(255,255,255,.08)}
+    .card-image,.default-card{width:100%;height:100%;object-fit:cover;cursor:pointer}
+    .default-card{background:linear-gradient(135deg,#d4af37,#b8860b);color:#000;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700}
+    .upload-btn{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(255,255,255,.25);backdrop-filter:blur(8px);border:none;border-radius:10px;padding:8px 16px;color:#fff;font-size:13px;font-weight:600;cursor:pointer;z-index:10}
+    .content{background:#fff;color:#000;border-radius:28px 28px 0 0;margin-top:-36px;padding:32px 20px 160px;flex:1;overflow-y:auto;scroll-behavior:smooth}
+    .balance-section{margin-bottom:32px}
+    .title-small{color:#666;font-size:14px;margin-bottom:6px}
+    .amount-big{font-size:32px;font-weight:700}
+    .link-blue{color:#0066cc;font-weight:600;display:block;margin:12px 0;cursor:pointer}
+    .mr-line{font-weight:600;color:#0066cc;margin:20px 0 16px}
+    .transaction{padding:16px 20px;border-bottom:1px solid #eee;cursor:pointer}
+    .transaction-header{display:flex;justify-content:space-between;align-items:center}
+    .trans-left{display:flex;align-items:center;gap:12px}
+    .trans-icon{width:40px;height:40px;background:#e3f2fd;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#0066cc;font-size:18px}
+    .trans-amount.negative{color:#d32f2f;font-weight:600}
+    .trans-status.completed{color:#2e7d32;font-size:13px;margin-top:4px}
+    .trans-arrow{font-size:18px;color:#999;transition:transform .4s cubic-bezier(.4,0,.2,1)}
+    .transaction.expanded .trans-arrow{transform:rotate(180deg)}
+    .trans-details{max-height:0;overflow:hidden;transition:max-height .5s cubic-bezier(.4,0,.2,1),opacity .5s ease;opacity:0;background:#f9f9f9;border-radius:8px;margin-top:12px;padding:0 12px}
+    .transaction.expanded .trans-details{max-height:500px;opacity:1;padding:12px}
+    
+    /* COMMON */
+    .bottom-nav{position:fixed;bottom:0;left:0;right:0;background:#000;display:flex;justify-content:space-around;align-items:center;padding:6px 8px 32px;height:82px;z-index:999}
+    .nav-item{display:flex;flex-direction:column;align-items:center;color:#8e8e93;font-size:9px;font-weight:500;gap:1px;min-width:52px;text-align:center;cursor:pointer}
+    .nav-item.active{color:#0a84ff}
+    .nav-icon{font-size:24px;margin-bottom:1px}
+    .home-indicator{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;background:#fff;border-radius:3px;opacity:.3}
+    input[type=file]{display:none}
+    
+    /* MODALS + pozostałe style – wklejone w całości */
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:2000}
+    .modal-content{background:#fff;border-radius:16px;width:90%;max-width:360px;padding:24px;color:#000}
+    .modal-title{font-size:20px;font-weight:700;margin-bottom:20px;text-align:center}
+    .payment-field{margin-bottom:16px}
+    .payment-field label{display:block;font-size:14px;margin-bottom:6px;font-weight:500}
+    .payment-field input{width:100%;padding:12px;border:1px solid #ccc;border-radius:8px;font-size:16px}
+    .payment-btn{width:100%;background:#0066cc;color:#fff;border:none;border-radius:10px;padding:16px;font-size:17px;font-weight:600;margin-top:16px;cursor:pointer}
+    .close-modal{text-align:center;color:#0066cc;margin-top:12px;cursor:pointer}
+    
+    #cardDetailsModal{position:fixed;inset:0;background:#001f5c;color:#fff;display:none;flex-direction:column;z-index:3000;overflow-y:auto;padding:20px}
+    .card-details-header{display:flex;align-items:center;gap:16px;margin-bottom:24px}
+    .back-btn{font-size:28px;cursor:pointer}
+    .card-details-title{font-size:22px;font-weight:600}
+    .card-large{width:100%;max-width:340px;height:210px;margin:0 auto 32px;border-radius:16px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.12);position:relative;transition:filter .8s ease,transform .5s ease}
+    .card-large img{width:100%;height:100%;object-fit:cover}
+    .card-large.locked{filter:brightness(0.4) grayscale(1);transform:scale(0.97)}
+    .card-large.locked::after{content:"\f023";font-family:"Font Awesome 6 Free";font-weight:900;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:110px;color:rgba(255,255,255,.4);animation:lockPulse 2s infinite}
+    @keyframes lockPulse{0%,100%{opacity:.4;transform:scale(1)}50%{opacity:.7;transform:scale(1.12)}}
+    .membership-info{background:rgba(255,255,255,.1);border-radius:12px;padding:20px;margin-bottom:32px}
+    .membership-title{font-size:18px;font-weight:600;margin-bottom:12px}
+    .membership-detail{font-size:15px;margin:8px 0;color:#e2e8f0}
+    .lock-card-btn,.unlock-btn{width:100%;padding:18px;font-size:18px;font-weight:600;border:none;border-radius:12px;cursor:pointer;margin:12px 0;transition:transform .2s}
+    .lock-card-btn{background:#c53030;color:#fff}
+    .unlock-btn{background:#2e7d32;color:#fff;display:none}
+    
+    #membership,#statements,#offers{background:#001f5c;color:#fff}
+    .membership-content,.statements-content,.offers-content{flex:1;overflow-y:auto;padding:80px 20px 160px}
+    .mr-card{background:#0a2540;border-radius:16px;padding:24px;margin-bottom:24px;text-align:center}
+    .mr-points{font-size:48px;font-weight:700;color:#0a84ff;margin:16px 0}
+    .mr-subtitle{font-size:18px;color:#ccc}
+    .benefits-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:32px 0}
+    .benefit-card{background:#0a2540;border-radius:16px;padding:24px;text-align:center;cursor:pointer;transition:transform .2s,background .2s}
+    .benefit-card:hover{transform:translateY(-6px);background:#123366}
+    .benefit-icon{font-size:48px;color:#0a84ff;margin-bottom:16px}
+    .benefit-title{font-size:18px;font-weight:600}
+    .benefit-desc{font-size:13px;color:#aaa;margin-top:8px}
+    .chart-container{width:100%;max-width:340px;margin:0 auto 40px;background:#0a2540;border-radius:16px;padding:24px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+    .chart-title{text-align:center;font-size:20px;font-weight:700;margin-bottom:20px;color:#fff}
+    .legend-container{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin-top:24px}
+    .legend-item{display:flex;align-items:center;gap:8px;font-size:14px;color:#ddd}
+    .legend-color{width:16px;height:16px;border-radius:50%}
+    
+    .offers-banner{background:#0a2540;border-radius:16px;padding:20px;margin-bottom:24px;text-align:center}
+    .offers-banner-title{font-size:20px;font-weight:600;margin-bottom:8px}
+    .offers-banner-subtitle{font-size:14px;color:#ccc}
+    .added-section{background:#0a2540;border-radius:16px;padding:16px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center}
+    .explore-nearby{background:#0a2540;border-radius:16px;padding:16px;margin-bottom:24px;text-align:center;cursor:pointer}
+    .explore-nearby:hover{background:#123366}
+    .offers-filters{display:flex;gap:12px;margin-bottom:16px;overflow-x:auto;padding-bottom:8px}
+    .filter-btn{padding:8px 16px;background:#123366;border-radius:20px;font-size:14px;white-space:nowrap;cursor:pointer}
+    .filter-btn.active{background:#0a84ff;color:#fff}
+    .offers-list{display:flex;flex-direction:column;gap:16px}
+    .offer-item{background:#0a2540;border-radius:16px;padding:16px;display:flex;gap:16px;align-items:center}
+    .offer-logo{width:64px;height:64px;background:#fff;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:700;color:#000}
+    .offer-content{flex:1}
+    .offer-title{font-size:16px;font-weight:600}
+    .offer-desc{font-size:13px;color:#ccc;margin:4px 0}
+    .offer-expire{font-size:12px;color:#ff9f40}
+    .offer-add-btn{width:40px;height:40px;background:#0a84ff;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;cursor:pointer}
+    .loading-spinner{text-align:center;margin:24px 0;font-size:32px;color:#0a84ff;display:none}
+    #nearby-map-container{display:none;margin-top:24px;background:#0a2540;border-radius:16px;padding:16px}
+    .nearby-title{font-size:18px;font-weight:600;margin-bottom:16px}
+    .nearby-map{width:100%;height:300px;border:0;border-radius:12px}
+    .nearby-places{margin-top:16px}
+    .nearby-item{padding:12px 0;border-bottom:1px solid rgba(255,255,255,.1);font-size:14px}
+    .nearby-item:last-child{border-bottom:none}
+    
+    #account{background:#fff;color:#000}
+    .account-header{background:linear-gradient(to bottom,#001f5c,#001a4d);padding:44px 20px 30px;text-align:center;color:#fff}
+    .account-header .greeting{font-size:16px;color:#ccc;margin-bottom:4px}
+    .account-header h1{font-size:32px;font-weight:700;margin-bottom:8px}
+    .account-header .card-rating{font-size:14px;color:#4CAF50;margin-bottom:4px}
+    .account-header .member-since{font-size:14px;color:#ccc}
+    .account-content{flex:1;overflow-y:auto;padding:20px;padding-bottom:160px}
+    .account-section{margin-bottom:32px}
+    .account-section-title{font-size:18px;font-weight:600;margin-bottom:16px;color:#222}
+    .account-menu-item{padding:18px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;cursor:pointer;transition:background .2s}
+    .account-menu-item:hover{background:#f5f5f5}
+    .account-menu-item i{color:#0066cc;font-size:20px}
+    .account-menu-item .menu-text{flex:1;margin-left:16px;font-size:16px}
+    .account-menu-item .menu-arrow{color:#999;font-size:18px}
+    .account-section:last-child .account-menu-item:last-child{border-bottom:none}
+    .edit-profile-btn{width:100%;background:#0066cc;color:#fff;border:none;border-radius:10px;padding:14px;font-size:16px;font-weight:600;cursor:pointer;margin-top:8px}
+    
+    .benefit-link{color:#0a84ff;cursor:pointer;margin-top:12px;font-size:14px;display:inline-block}
+    .benefit-link:hover{text-decoration:underline}
+    
+    .freeze-modal-content{background:#fff;border-radius:16px;width:90%;max-width:360px;padding:24px;color:#000}
+    .choose-card-title{font-size:20px;font-weight:700;margin-bottom:20px;text-align:center}
+    .card-selection{background:#f5f5f5;border-radius:12px;padding:16px;margin-bottom:16px;cursor:pointer;transition:background .2s}
+    .card-selection:hover{background:#e8e8e8}
+    .card-selection.active{border:2px solid #0066cc;background:#e3f2fd}
+    .card-selection-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+    .card-selection-title{font-size:16px;font-weight:600}
+    .card-selection-subtitle{font-size:14px;color:#666}
+    .card-selection-image{width:100%;height:120px;border-radius:8px;overflow:hidden;margin-top:12px;border:1px solid #ddd}
+    .card-selection-image img{width:100%;height:100%;object-fit:cover}
+    .freeze-action-btn{width:100%;background:#0066cc;color:#fff;border:none;border-radius:10px;padding:16px;font-size:17px;font-weight:600;margin-top:16px;cursor:pointer}
+    .freeze-action-btn.freeze{background:#c53030}
+    .freeze-action-btn.unfreeze{background:#2e7d32}
+    
+    #privacy{background:#f8f9fa;color:#000}
+    .privacy-header{background:#001f5c;color:#fff;padding:44px 20px 30px;text-align:center;position:relative}
+    .privacy-header h1{font-size:28px;font-weight:700;margin-bottom:12px}
+    .privacy-header .subtitle{font-size:16px;color:#ccc}
+    .privacy-back-btn{position:absolute;left:20px;top:44px;font-size:24px;cursor:pointer;color:#fff}
+    .privacy-content{flex:1;overflow-y:auto;padding:24px 20px 160px}
+    .privacy-section{margin-bottom:32px}
+    .privacy-section-title{font-size:20px;font-weight:600;margin-bottom:20px;color:#001f5c;border-bottom:2px solid #001f5c;padding-bottom:8px}
+    .privacy-item{margin-bottom:24px}
+    .privacy-item-title{font-size:18px;font-weight:600;margin-bottom:8px;color:#222}
+    .privacy-item-desc{font-size:14px;color:#555;margin-bottom:12px;line-height:1.5}
+    .toggle-container{display:flex;justify-content:space-between;align-items:center;background:#f0f0f0;border-radius:12px;padding:14px 16px;cursor:pointer}
+    .toggle-container.on{background:#e3f2fd}
+    .toggle-label{font-size:16px;font-weight:500}
+    .toggle-switch{width:52px;height:28px;background:#ccc;border-radius:14px;position:relative;transition:background .3s}
+    .toggle-switch.on{background:#0066cc}
+    .toggle-switch::after{content:'';position:absolute;top:2px;left:2px;width:24px;height:24px;background:#fff;border-radius:50%;transition:transform .3s}
+    .toggle-switch.on::after{transform:translateX(24px)}
+    .info-text{font-size:13px;color:#666;margin-top:8px;font-style:italic}
+    .privacy-note{background:#e8f4fd;border-left:4px solid #0066cc;padding:16px;border-radius:8px;margin-top:32px}
+    .privacy-note-title{font-weight:600;margin-bottom:6px}
+    .privacy-link{color:#0066cc;cursor:pointer;margin-top:12px;display:inline-block}
+    .privacy-link:hover{text-decoration:underline}
+    
+    .confirm-card-modal {background:#fff;border-radius:16px;width:90%;max-width:360px;padding:24px;color:#000}
+    .confirm-options {display:flex;flex-direction:column;gap:12px;margin:20px 0}
+    .confirm-option {padding:16px;border:2px solid #e0e0e0;border-radius:12px;text-align:center;font-size:16px;font-weight:600;cursor:pointer;transition:all 0.2s}
+    .confirm-option:hover {background:#f0f8ff;border-color:#0066cc}
+    .confirm-option.selected {background:#e3f2fd;border-color:#0066cc;color:#0066cc}
+    .pin-input-container {display:none;margin:20px 0}
+    .pin-input {width:100%;padding:16px;font-size:24px;text-align:center;letter-spacing:8px;border:2px solid #ccc;border-radius:12px;outline:none}
+    .pin-input:focus {border-color:#0066cc}
+    .pin-submit-btn {width:100%;background:#0066cc;color:#fff;border:none;border-radius:10px;padding:16px;font-size:17px;font-weight:600;margin-top:16px;cursor:pointer;display:none}
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- LOGIN -->
+  <div class="screen active" id="login">
+    <div class="amex-logo">AMERICAN EXPRESS</div>
+    <div class="login-box">
+      <div class="field"><div class="label">USER ID</div><input type="text" id="userid" value="igorkopcio@487574" autocomplete="off"></div>
+      <div class="field"><div class="label">PASSWORD</div><input type="password" id="password" value="Julka@2019" autocomplete="off"></div>
+      <button class="login-btn" id="loginBtn">Log In</button>
+      <div class="forgot">Forgot password?</div>
+      <div class="cancel">Cancel</div>
+      <div id="lock-message"></div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div class="screen" id="dashboard">
+    <div class="sticky-header" id="stickyHeader">
+      <div class="sticky-card-mini"><img id="stickyMiniCard" src="" alt=""></div>
+      <div class="sticky-info">
+        <div class="sticky-title">Home</div>
+        <div class="sticky-subtitle">Card Ending - 11004</div>
+      </div>
+    </div>
+    <div class="header">
+      <div class="card-container" id="cardContainer">
+        <img id="customCard" class="card-image" alt="Card">
+        <div id="defaultCard" class="default-card">AMERICAN<br>EXPRESS</div>
+        <button class="upload-btn" id="uploadBtn">Add your own card</button>
+        <input type="file" id="cardFileInput" accept="image/*">
+      </div>
+    </div>
+    <div class="content" id="mainContent">
+      <div class="balance-section">
+        <div class="title-small">Current Balance</div>
+        <div class="amount-big" id="currentBalance">$16,450,000.72</div>
+        <div class="title-small" style="margin-top:20px">Balance Due</div>
+        <div class="amount-big" style="color:#d32f2f">$3,500.25</div>
+        <div style="color:#666;font-size:14px">Payment due 15 Nov</div>
+        <span class="link-blue" id="makePaymentLink">Make a payment</span>
+      </div>
+      <div class="mr-line">MR First 59,298</div>
+      <div id="transactionsList">
+        <div class="transaction">
+          <div class="transaction-header">
+            <div class="trans-left">
+              <div class="trans-icon"><i class="fa-solid fa-crown"></i></div>
+              <div><strong>ROLEX STORE</strong><div class="trans-date">8 Jan 2026</div></div>
+            </div>
+            <div style="text-align:right">
+              <span class="trans-amount negative">-$18,750.00</span><br>
+              <span class="completed">Completed</span>
+            </div>
+            <i class="fas fa-chevron-down trans-arrow"></i>
+          </div>
+          <div class="trans-details">
+            <div class="trans-detail"><strong>Time:</strong> 16:45</div>
+            <div class="trans-detail"><strong>Location:</strong> Rolex Boutique Warsaw</div>
+            <div class="trans-detail"><strong>Product:</strong> Daytona Cosmograph Platinum</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="bottom-nav">
+      <div class="nav-item active" data-screen="dashboard"><i class="fas fa-home nav-icon"></i><span>Home</span></div>
+      <div class="nav-item" data-screen="statements"><i class="fas fa-file-alt nav-icon"></i><span>Statements</span></div>
+      <div class="nav-item" data-screen="membership"><i class="fas fa-star nav-icon"></i><span>Membership</span></div>
+      <div class="nav-item" data-screen="offers"><i class="fas fa-tag nav-icon"></i><span>Offers</span></div>
+      <div class="nav-item" data-screen="account"><i class="fas fa-user nav-icon"></i><span>Account</span></div>
+    </div>
+    <div class="home-indicator"></div>
+  </div>
+
+  <!-- MEMBERSHIP -->
+  <div class="screen" id="membership">
+    <div class="membership-content">
+      <div class="mr-card">
+        <div style="font-size:20px;font-weight:600">Membership Rewards®</div>
+        <div style="font-size:48px;font-weight:700;color:#0a84ff;margin:16px 0">59,298</div>
+        <div style="font-size:18px;color:#ccc">Points available ≈ $592.98</div>
+      </div>
+      <div class="benefits-grid">
+        <div class="benefit-card">
+          <div class="benefit-icon"><i class="fas fa-hands-helping"></i></div>
+          <div class="benefit-title">Refer a Friend</div>
+          <div class="benefit-desc">Earn up to 90,000 bonus points</div>
+          <div class="benefit-link" onclick="window.open('https://www.americanexpress.com/en-xb/rewards/membership-rewards/search?all=true&linknav=icc-mr-vrp--shopmenu-allrewards', '_blank')">Share link →</div>
+        </div>
+        <div class="benefit-card">
+          <div class="benefit-icon"><i class="fas fa-ticket-alt"></i></div>
+          <div class="benefit-title">Find Tickets</div>
+          <div class="benefit-desc">Exclusive tickets and VIP access</div>
+          <div class="benefit-link" onclick="window.open('https://www.americanexpress.com/en-xb/rewards/membership-rewards/search?all=true&linknav=icc-mr-vrp--shopmenu-allrewards', '_blank')">Browse events →</div>
+        </div>
+        <div class="benefit-card">
+          <div class="benefit-icon"><i class="fas fa-plane-departure"></i></div>
+          <div class="benefit-title">Book Travel</div>
+          <div class="benefit-desc">Redeem points for travel</div>
+          <div class="benefit-link" onclick="window.open('https://www.americanexpress.com/en-xb/rewards/membership-rewards/search?all=true&linknav=icc-mr-vrp--shopmenu-allrewards', '_blank')">Start booking →</div>
+        </div>
+        <div class="benefit-card">
+          <div class="benefit-icon"><i class="fas fa-star"></i></div>
+          <div class="benefit-title">Explore All</div>
+          <div class="benefit-desc">Full card benefits</div>
+          <div class="benefit-link" onclick="window.open('https://www.americanexpress.com/en-xb/rewards/membership-rewards/search?all=true&linknav=icc-mr-vrp--shopmenu-allrewards', '_blank')">See all →</div>
+        </div>
+      </div>
+    </div>
+    <div class="bottom-nav">
+      <div class="nav-item" data-screen="dashboard"><i class="fas fa-home nav-icon"></i><span>Home</span></div>
+      <div class="nav-item" data-screen="statements"><i class="fas fa-file-alt nav-icon"></i><span>Statements</span></div>
+      <div class="nav-item active" data-screen="membership"><i class="fas fa-star nav-icon"></i><span>Membership</span></div>
+      <div class="nav-item" data-screen="offers"><i class="fas fa-tag nav-icon"></i><span>Offers</span></div>
+      <div class="nav-item" data-screen="account"><i class="fas fa-user nav-icon"></i><span>Account</span></div>
+    </div>
+  </div>
+
+  <!-- OFFERS -->
+  <div class="screen" id="offers">
+    <div class="offers-content">
+      <div class="offers-banner">
+        <div class="offers-banner-title">Offers – Card Ending -11004</div>
+        <div class="offers-banner-subtitle">Make your Card Membership even more rewarding</div>
+      </div>
+      <div class="added-section">
+        <div>Added to Card</div>
+        <div>0 Added ></div>
+      </div>
+      <div class="explore-nearby" id="exploreNearby">
+        <i class="fas fa-map-marker-alt" style="margin-right:8px"></i>Explore Nearby Offers >
+      </div>
+      <div style="font-size:18px;font-weight:600;margin:24px 0 12px">Available Offers</div>
+      <div class="offers-filters" id="offersFilters">
+        <div class="filter-btn active" data-filter="all">All</div>
+        <div class="filter-btn" data-filter="services">Services</div>
+        <div class="filter-btn" data-filter="shopping">Shopping</div>
+        <div class="filter-btn" data-filter="dining">Dining</div>
+      </div>
+      <div class="loading-spinner"><i class="fas fa-spinner fa-spin"></i></div>
+      <div class="offers-list" id="offersList">
+        <!-- Offers will be loaded here -->
+      </div>
+      <!-- Nearby Map -->
+      <div id="nearby-map-container">
+        <div class="nearby-title">Nearby Offers in Osiek, Lower Silesia</div>
+        <iframe class="nearby-map" src="https://www.google.com/maps/embed?pb=!1m16!1m12!1m3!1d2507.871048779958!2d17.08158321573045!3d51.05794497956388!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!5e0!3m2!1sen!2sus!4v1704987351234&q=restaurants+and+shops+near+Osiek%2C+Lower+Silesia%2C+PL"></iframe>
+        <div class="nearby-places">
+          <div class="nearby-item">Janina Adamus Dinner House – Polish cuisine</div>
+          <div class="nearby-item">Portobello Ristorante – Italian restaurant</div>
+          <div class="nearby-item">Old Tree Villa & Restaurant – European dishes</div>
+          <div class="nearby-item">Stone Cafe Bar & Restaurant – Coffee and snacks</div>
+          <div class="nearby-item">Molo Restauracja – Polish and European</div>
+          <div class="nearby-item">Kurna Chata – Traditional Polish food</div>
+          <div class="nearby-item">Pod Papugami Restauracja – Fine dining</div>
+          <div class="nearby-item">Walmart – General shopping (promo: Spend $50, get $10 back)</div>
+          <div class="nearby-item">Target – Retail store (promo: Spend $75, get $15 back)</div>
+          <div class="nearby-item">Cartier – Luxury jewelry (promo: Spend $500, get $100 back)</div>
+        </div>
+      </div>
+    </div>
+    <div class="bottom-nav">
+      <div class="nav-item" data-screen="dashboard"><i class="fas fa-home nav-icon"></i><span>Home</span></div>
+      <div class="nav-item" data-screen="statements"><i class="fas fa-file-alt nav-icon"></i><span>Statements</span></div>
+      <div class="nav-item" data-screen="membership"><i class="fas fa-star nav-icon"></i><span>Membership</span></div>
+      <div class="nav-item active" data-screen="offers"><i class="fas fa-tag nav-icon"></i><span>Offers</span></div>
+      <div class="nav-item" data-screen="account"><i class="fas fa-user nav-icon"></i><span>Account</span></div>
+    </div>
+  </div>
+
+  <!-- STATEMENTS -->
+  <div class="screen" id="statements">
+    <div class="content" style="padding-top:80px;background:#001f5c">
+      <div class="chart-container">
+        <div class="chart-title">Spending by Category – 2026</div>
+        <div style="position:relative;width:240px;height:240px;margin:0 auto">
+          <canvas id="spendingChart"></canvas>
+        </div>
+        <div style="text-align:center;margin:24px 0;font-size:32px;font-weight:700;color:#fff">$79,800.00</div>
+        <div class="legend-container">
+          <div class="legend-item"><div class="legend-color" style="background:#36A2EB"></div><span>Entertainment / Attractions</span></div>
+          <div class="legend-item"><div class="legend-color" style="background:#FF6384"></div><span>Luxury Shopping / Clothing</span></div>
+          <div class="legend-item"><div class="legend-color" style="background:#FFCE56"></div><span>Travel / Vacations</span></div>
+          <div class="legend-item"><div class="legend-color" style="background:#4BC0C0"></div><span>Food / Restaurants</span></div>
+          <div class="legend-item"><div class="legend-color" style="background:#9966FF"></div><span>Other / Miscellaneous</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="bottom-nav">
+      <div class="nav-item" data-screen="dashboard"><i class="fas fa-home nav-icon"></i><span>Home</span></div>
+      <div class="nav-item active" data-screen="statements"><i class="fas fa-file-alt nav-icon"></i><span>Statements</span></div>
+      <div class="nav-item" data-screen="membership"><i class="fas fa-star nav-icon"></i><span>Membership</span></div>
+      <div class="nav-item" data-screen="offers"><i class="fas fa-tag nav-icon"></i><span>Offers</span></div>
+      <div class="nav-item" data-screen="account"><i class="fas fa-user nav-icon"></i><span>Account</span></div>
+    </div>
+  </div>
+
+  <!-- ACCOUNT -->
+  <div class="screen" id="account">
+    <div class="account-header">
+      <div class="greeting">Good morning</div>
+      <h1>IGOR</h1>
+      <div class="card-rating">Card Rating = 100%</div>
+      <div class="member-since">Member Since '09</div>
+      <button class="edit-profile-btn">Edit Profile</button>
+    </div>
+    
+    <div class="account-content">
+      <div class="account-section">
+        <div class="account-section-title">Card Management</div>
+        <div class="account-menu-item" onclick="openConfirmCardModal()">
+          <i class="fas fa-credit-card"></i>
+          <div class="menu-text">Confirm or Add Card</div>
+          <i class="fas fa-chevron-right menu-arrow"></i>
+        </div>
+        <div class="account-menu-item" onclick="showAlert('Add Someone to Your Account','Add a new Card Member to share your Card benefits')">
+          <i class="fas fa-user-plus"></i>
+          <div class="menu-text">Add Someone to Your Account</div>
+          <i class="fas fa-chevron-right menu-arrow"></i>
+        </div>
+        <div class="account-menu-item" onclick="openFreezeCardModal()">
+          <i class="fas fa-snowflake"></i>
+          <div class="menu-text">Freeze or Unfreeze a Card</div>
+          <i class="fas fa-chevron-right menu-arrow"></i>
+        </div>
+        <div class="account-menu-item" onclick="showAlert('Replace a Card','Replace your lost, stolen, or damaged Card')">
+          <i class="fas fa-sync-alt"></i>
+          <div class="menu-text">Replace a Card</div>
+          <i class="fas fa-chevron-right menu-arrow"></i>
+        </div>
+      </div>
+
+      <div class="account-section">
+        <div class="account-section-title">Payment</div>
+        <div class="account-menu-item" onclick="showAlert('Amex Send & Split™','Send Money & Split Purchases with Venmo or PayPal users')">
+          <i class="fas fa-money-bill-wave"></i>
+          <div class="menu-text">Amex Send & Split™</div>
+          <i class="fas fa-chevron-right menu-arrow"></i>
+        </div>
+      </div>
+
+      <div class="account-section">
+        <div class="account-section-title">Security & Privacy</div>
+        <div class="account-menu-item" onclick="showAlert('Manage Alerts','')">
+          <i class="fas fa-bell"></i>
+          <div class="menu-text">Manage Alerts</div>
+          <i class="fas fa-chevron-right menu-arrow"></i>
+        </div>
+        <div class="account-menu-item" onclick="showAlert('Login & Security Settings','')">
+          <i class="fas fa-shield-alt"></i>
+          <div class="menu-text">Login & Security Settings</div>
+          <i class="fas fa-chevron-right menu-arrow"></i>
+        </div>
+        <div class="account-menu-item" onclick="openPrivacyPreferences()">
+          <i class="fas fa-user-secret"></i>
+          <div class="menu-text">Privacy Preferences</div>
+          <i class="fas fa-chevron-right menu-arrow"></i>
+        </div>
+      </div>
+
+      <div class="account-section">
+        <div class="account-section-title">Support</div>
+        <div class="account-menu-item" onclick="openContactUs()">
+          <i class="fas fa-headset"></i>
+          <div class="menu-text">Contact Us</div>
+          <i class="fas fa-chevron-right menu-arrow"></i>
+        </div>
+        <div class="account-menu-item" onclick="openHelpCenter()">
+          <i class="fas fa-question-circle"></i>
+          <div class="menu-text">FAQ & Help Center</div>
+          <i class="fas fa-chevron-right menu-arrow"></i>
+        </div>
+      </div>
+    </div>
+    <div class="bottom-nav">
+      <div class="nav-item" data-screen="dashboard"><i class="fas fa-home nav-icon"></i><span>Home</span></div>
+      <div class="nav-item" data-screen="statements"><i class="fas fa-file-alt nav-icon"></i><span>Statements</span></div>
+      <div class="nav-item" data-screen="membership"><i class="fas fa-star nav-icon"></i><span>Membership</span></div>
+      <div class="nav-item" data-screen="offers"><i class="fas fa-tag nav-icon"></i><span>Offers</span></div>
+      <div class="nav-item active" data-screen="account"><i class="fas fa-user nav-icon"></i><span>Account</span></div>
+    </div>
+  </div>
+
+  <!-- PRIVACY PREFERENCES -->
+  <div class="screen" id="privacy">
+    <div class="privacy-header">
+      <div class="privacy-back-btn" onclick="goBackToAccount()">
+        <i class="fas fa-arrow-left"></i>
+      </div>
+      <h1>Privacy Preferences</h1>
+      <div class="subtitle">Manage how we use your personal data</div>
+    </div>
+    
+    <div class="privacy-content">
+      <div class="privacy-section">
+        <div class="privacy-section-title">Advertising & Personalization</div>
+        
+        <div class="privacy-item">
+          <div class="privacy-item-title">Personalized Offers</div>
+          <div class="privacy-item-desc">Receive offers and promotions tailored to your spending habits and interests.</div>
+          <div class="toggle-container" onclick="toggleSetting(this, 'offers')">
+            <div class="toggle-label">Enable Personalized Offers</div>
+            <div class="toggle-switch on"></div>
+          </div>
+        </div>
+
+        <div class="privacy-item">
+          <div class="privacy-item-title">Third-Party Marketing</div>
+          <div class="privacy-item-desc">Allow American Express to share your information with trusted partners for marketing purposes.</div>
+          <div class="toggle-container" onclick="toggleSetting(this, 'marketing')">
+            <div class="toggle-label">Allow Third-Party Marketing</div>
+            <div class="toggle-switch"></div>
+          </div>
+        </div>
+
+        <div class="privacy-item">
+          <div class="privacy-item-title">Location-Based Offers</div>
+          <div class="privacy-item-desc">Receive offers based on your current location when you have location services enabled.</div>
+          <div class="toggle-container" onclick="toggleSetting(this, 'location')">
+            <div class="toggle-label">Enable Location-Based Offers</div>
+            <div class="toggle-switch on"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="privacy-section">
+        <div class="privacy-section-title">Data Collection & Usage</div>
+        
+        <div class="privacy-item">
+          <div class="privacy-item-title">Transaction Data Analysis</div>
+          <div class="privacy-item-desc">Allow us to analyze your transaction data to improve our services and detect fraud.</div>
+          <div class="toggle-container" onclick="toggleSetting(this, 'transaction')">
+            <div class="toggle-label">Allow Transaction Analysis</div>
+            <div class="toggle-switch on"></div>
+          </div>
+        </div>
+
+        <div class="privacy-item">
+          <div class="privacy-item-title">Cookie Usage</div>
+          <div class="privacy-item-desc">We use cookies to enhance your browsing experience. You can manage cookie preferences separately.</div>
+          <div class="toggle-container" onclick="toggleSetting(this, 'cookies')">
+            <div class="toggle-label">Essential Cookies Only</div>
+            <div class="toggle-switch"></div>
+          </div>
+          <div class="info-text">Manage detailed cookie preferences in the "Cookie Settings" section.</div>
+        </div>
+
+        <div class="privacy-item">
+          <div class="privacy-item-title">Voice & Call Recording</div>
+          <div class="privacy-item-desc">Allow us to record calls for quality assurance and training purposes.</div>
+          <div class="toggle-container" onclick="toggleSetting(this, 'calls')">
+            <div class="toggle-label">Allow Call Recording</div>
+            <div class="toggle-switch on"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="privacy-section">
+        <div class="privacy-section-title">Communications</div>
+        
+        <div class="privacy-item">
+          <div class="privacy-item-title">Email Communications</div>
+          <div class="privacy-item-desc">Receive emails about account updates, offers, and American Express news.</div>
+          <div class="toggle-container" onclick="toggleSetting(this, 'email')">
+            <div class="toggle-label">Enable Email Communications</div>
+            <div class="toggle-switch on"></div>
+          </div>
+        </div>
+
+        <div class="privacy-item">
+          <div class="privacy-item-title">Push Notifications</div>
+          <div class="privacy-item-desc">Receive push notifications on your mobile device for transaction alerts and offers.</div>
+          <div class="toggle-container" onclick="toggleSetting(this, 'push')">
+            <div class="toggle-label">Enable Push Notifications</div>
+            <div class="toggle-switch on"></div>
+          </div>
+        </div>
+
+        <div class="privacy-item">
+          <div class="privacy-item-title">SMS Text Messages</div>
+          <div class="privacy-item-desc">Receive text messages about important account alerts and security notifications.</div>
+          <div class="toggle-container" onclick="toggleSetting(this, 'sms')">
+            <div class="toggle-label">Enable SMS Messages</div>
+            <div class="toggle-switch"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="privacy-note">
+        <div class="privacy-note-title">Your Privacy Rights</div>
+        <div class="privacy-item-desc">
+          Under data protection laws, you have rights including access, correction, deletion, and restriction of your personal data.
+          These settings allow you to control some aspects of how we use your information. For more detailed control or to exercise your rights,
+          please visit our full Privacy Center.
+        </div>
+        <div class="privacy-link" onclick="window.open('https://www.americanexpress.com/en-pl/company/legal/privacy-centre/online-privacy-statement/', '_blank')">
+          View Full Online Privacy Statement →
+        </div>
+        <div class="privacy-link" onclick="window.open('https://www.americanexpress.com/en-pl/company/legal/privacy-centre/', '_blank')">
+          Visit Privacy Center →
+        </div>
+      </div>
+    </div>
+    <div class="bottom-nav">
+      <div class="nav-item" data-screen="dashboard"><i class="fas fa-home nav-icon"></i><span>Home</span></div>
+      <div class="nav-item" data-screen="statements"><i class="fas fa-file-alt nav-icon"></i><span>Statements</span></div>
+      <div class="nav-item" data-screen="membership"><i class="fas fa-star nav-icon"></i><span>Membership</span></div>
+      <div class="nav-item" data-screen="offers"><i class="fas fa-tag nav-icon"></i><span>Offers</span></div>
+      <div class="nav-item" data-screen="account"><i class="fas fa-user nav-icon"></i><span>Account</span></div>
+    </div>
+  </div>
+
+  <!-- CARD DETAILS MODAL -->
+  <div id="cardDetailsModal">
+    <div class="card-details-header">
+      <i class="fas fa-arrow-left back-btn" id="backCard"></i>
+      <span class="card-details-title">Card Details</span>
+    </div>
+    <div class="card-large">
+      <img id="cardLargeImage" src="" alt="Card">
+    </div>
+    <div class="membership-info">
+      <div class="membership-title">Membership Rewards – Gold Card</div>
+      <div class="membership-detail"><strong>Current Points:</strong> 59,298 MR points</div>
+      <div class="membership-detail"><strong>Points Value:</strong> ~$592.98</div>
+      <div class="membership-detail"><strong>Card Type:</strong> The Gold Card®</div>
+      <div class="membership-detail"><strong>Status:</strong> <span id="cardStatusText">Active</span></div>
+      <div class="membership-detail"><strong>Expiration:</strong> 09/2029</div>
+    </div>
+    <button class="lock-card-btn" id="lockCardBtn">Lock Card</button>
+    <button class="unlock-btn" id="unlockCardBtn" style="display:none">Unlock Card</button>
+  </div>
+
+  <!-- CONFIRM CARD MODAL -->
+  <div class="modal-overlay" id="confirmCardModal">
+    <div class="confirm-card-modal">
+      <div class="modal-title">Confirm or Add Card</div>
+      <div class="modal-subtitle" style="text-align:center;color:#666;margin-bottom:20px;font-size:14px">
+        Please select an option to proceed
+      </div>
+      
+      <div class="confirm-options">
+        <div class="confirm-option" data-option="confirm" onclick="selectConfirmOption('confirm')">Confirm Card</div>
+        <div class="confirm-option" data-option="add" onclick="selectConfirmOption('add')">Add New Card</div>
+      </div>
+      
+      <div class="pin-input-container" id="pinInputContainer">
+        <div style="text-align:center;margin-bottom:12px;font-size:16px;font-weight:600">Enter your 4-digit PIN</div>
+        <input type="password" class="pin-input" id="pinInput" maxlength="4" placeholder="••••" oninput="formatPinInput()">
+        <button class="pin-submit-btn" id="pinSubmitBtn" onclick="verifyPin()">Confirm PIN</button>
+      </div>
+      
+      <div class="close-modal" id="closeConfirmModal">Cancel</div>
+    </div>
+  </div>
+
+  <!-- FREEZE CARD MODAL -->
+  <div class="modal-overlay" id="freezeCardModal">
+    <div class="freeze-modal-content">
+      <div class="choose-card-title">Choose a Card</div>
+      <div class="modal-subtitle" style="text-align:center;color:#666;margin-bottom:20px;font-size:14px">
+        Please select the Card you would like to freeze or unfreeze
+      </div>
+      
+      <div class="card-selection active" id="goldCardSelection">
+        <div class="card-selection-header">
+          <div>
+            <div class="card-selection-title">American Express Gold Card</div>
+            <div class="card-selection-subtitle">I. KOPCIO</div>
+            <div class="card-selection-subtitle">Card Ending: 11004</div>
+          </div>
+          <i class="fas fa-check-circle" style="color:#0066cc;font-size:24px"></i>
+        </div>
+        <div class="card-selection-image">
+          <img id="freezeCardImage" src="" alt="Gold Card">
+        </div>
+      </div>
+
+      <button class="freeze-action-btn freeze" id="freezeCardBtn">Freeze Card</button>
+      <button class="freeze-action-btn unfreeze" id="unfreezeCardBtn" style="display:none;margin-top:12px">Unfreeze Card</button>
+      
+      <div class="close-modal" id="closeFreezeModal">Cancel</div>
+    </div>
+  </div>
+
+  <!-- PAYMENT MODAL -->
+  <div class="modal-overlay" id="paymentModal">
+    <div class="modal-content">
+      <div class="modal-title">Make a Payment</div>
+      <div class="payment-field"><label>Account Number</label><input type="text" id="accountNumber" placeholder="PL12 3456 7890 1234 5678 9012 34"></div>
+      <div class="payment-field"><label>Recipient Name</label><input type="text" id="recipientName" placeholder="John Smith"></div>
+      <div class="payment-field"><label>Amount ($)</label><input type="number" id="paymentAmount" placeholder="0.00" step="0.01" min="0.01"></div>
+      <button class="payment-btn" id="confirmPayment">Transfer</button>
+      <div class="close-modal" id="closePayment">Cancel</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// === VARIABLES ===
+let currentBalance = 16450000.72;
+let isCardLocked = false;
+const CORRECT_USER = "igorkopcio@487574";
+const CORRECT_PASS = "Julka@2019";
+const CORRECT_PIN = "1526";
+let attempts = 0;
+let isLocked = false;
+let privacySettings = {
+  offers: true, marketing: false, location: true, transaction: true,
+  cookies: false, calls: true, email: true, push: true, sms: false
+};
+let selectedConfirmOption = null;
+
+// === ELEMENTS ===
+const $ = id => document.getElementById(id);
+
+// === HELPER FUNCTIONS ===
+function showScreen(target) {
+  document.querySelectorAll('.screen').forEach(s => {
+    s.classList.remove('active');
+    s.style.display = 'none';
+  });
+  if (target) {
+    target.classList.add('active');
+    target.style.display = 'flex';
+  }
+}
+
+function showAlert(title, message) {
+  alert(message ? `${title}\n\n${message}` : title);
+}
+
+// === NAVIGATION – NAPRAWIONE I DZIAŁA ===
+document.querySelectorAll(".nav-item").forEach(item => {
+  item.addEventListener('click', () => {
+    const targetId = item.getAttribute('data-screen');
+    const targetScreen = document.getElementById(targetId);
+    
+    if (targetScreen) {
+      // Ukryj wszystkie + usuń active
+      document.querySelectorAll('.screen').forEach(screen => {
+        screen.classList.remove('active');
+        screen.style.display = 'none';
+      });
+      
+      // Pokaż wybrany
+      targetScreen.classList.add('active');
+      targetScreen.style.display = 'flex';
+      
+      // Aktualizuj aktywne przyciski w menu
+      document.querySelectorAll('.nav-item').forEach(nav => {
+        nav.classList.remove('active');
+      });
+      item.classList.add('active');
+    }
+  });
+});
+
+// === LOGIN ===
+$("loginBtn").onclick = () => {
+  if (isLocked) return;
+  const u = $("userid").value.trim();
+  const p = $("password").value;
+  if (u === CORRECT_USER && p === CORRECT_PASS) {
+    showScreen(document.getElementById("dashboard"));
+    attempts = 0;
+  } else {
+    attempts++;
+    alert(`Incorrect credentials (${3-attempts} attempts remaining)`);
+    if (attempts >= 3) {
+      isLocked = true;
+      $("loginBtn").disabled = true;
+      $("lock-message").style.display = "block";
+      $("lock-message").textContent = "Too many attempts. Please wait 60 seconds...";
+      let sec = 60;
+      const t = setInterval(() => {
+        sec--;
+        $("lock-message").textContent = `Too many attempts. Please wait ${sec}s...`;
+        if (sec <= 0) {
+          clearInterval(t);
+          isLocked = false;
+          $("loginBtn").disabled = false;
+          $("lock-message").style.display = "none";
+        }
+      }, 1000);
+    }
+  }
+};
+
+// === CARD UPLOAD ===
+function loadCard() {
+  const saved = localStorage.getItem("userCustomCard");
+  if (saved) {
+    $("customCard").src = saved;
+    $("freezeCardImage").src = saved;
+    $("customCard").style.display = "block";
+    $("defaultCard").style.display = "none";
+    $("uploadBtn").style.display = "none";
+  }
+}
+$("uploadBtn").onclick = () => $("cardFileInput").click();
+$("cardFileInput").onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    $("customCard").src = ev.target.result;
+    $("freezeCardImage").src = ev.target.result;
+    $("customCard").style.display = "block";
+    $("defaultCard").style.display = "none";
+    $("uploadBtn").style.display = "none";
+    localStorage.setItem("userCustomCard", ev.target.result);
+  };
+  r.readAsDataURL(f);
+};
+
+// === CARD DETAILS ===
+function openDetails() {
+  const src = $("customCard").style.display === "block" ? $("customCard").src : "https://images.unsplash.com/photo-1556740714-a8395b3a74dd?w=800";
+  $("cardLargeImage").src = src;
+  if (isCardLocked) {
+    $("cardLargeImage").parentElement.classList.add("locked");
+    $("cardStatusText").textContent = "Locked";
+    $("lockCardBtn").style.display = "none";
+    $("unlockCardBtn").style.display = "block";
+  } else {
+    $("cardLargeImage").parentElement.classList.remove("locked");
+    $("cardStatusText").textContent = "Active";
+    $("lockCardBtn").style.display = "block";
+    $("unlockCardBtn").style.display = "none";
+  }
+  $("cardDetailsModal").style.display = "flex";
+}
+
+$("cardContainer").onclick = openDetails;
+$("stickyHeader").onclick = () => $("stickyHeader").classList.contains("visible") && openDetails();
+$("backCard").onclick = () => $("cardDetailsModal").style.display = "none";
+
+// === FREEZE CARD MODAL ===
+function openFreezeCardModal() {
+  const src = $("customCard").style.display === "block" ? $("customCard").src : "https://images.unsplash.com/photo-1556740714-a8395b3a74dd?w=800";
+  $("freezeCardImage").src = src;
+  
+  if (isCardLocked) {
+    $("freezeCardBtn").style.display = "none";
+    $("unfreezeCardBtn").style.display = "block";
+  } else {
+    $("freezeCardBtn").style.display = "block";
+    $("unfreezeCardBtn").style.display = "none";
+  }
+  
+  $("freezeCardModal").style.display = "flex";
+}
+
+$("closeFreezeModal").onclick = () => $("freezeCardModal").style.display = "none";
+
+$("freezeCardBtn").onclick = () => {
+  if (confirm("Are you sure you want to freeze this card?")) {
+    $("freezeCardBtn").textContent = "Freezing...";
+    $("freezeCardBtn").disabled = true;
+    setTimeout(() => {
+      isCardLocked = true;
+      $("freezeCardBtn").style.display = "none";
+      $("unfreezeCardBtn").style.display = "block";
+      $("freezeCardBtn").textContent = "Freeze Card";
+      $("freezeCardBtn").disabled = false;
+      alert("Card has been frozen");
+      $("freezeCardModal").style.display = "none";
+    }, 1500);
+  }
+};
+
+$("unfreezeCardBtn").onclick = () => {
+  if (confirm("Are you sure you want to unfreeze this card?")) {
+    $("unfreezeCardBtn").textContent = "Unfreezing...";
+    $("unfreezeCardBtn").disabled = true;
+    setTimeout(() => {
+      isCardLocked = false;
+      $("freezeCardBtn").style.display = "block";
+      $("unfreezeCardBtn").style.display = "none";
+      $("unfreezeCardBtn").textContent = "Unfreeze Card";
+      $("unfreezeCardBtn").disabled = false;
+      alert("Card has been unfrozen");
+      $("freezeCardModal").style.display = "none";
+    }, 1500);
+  }
+};
+
+// === CARD LOCK (from Card Details) ===
+$("lockCardBtn").onclick = () => {
+  if (confirm("Are you sure you want to lock your card?")) {
+    $("lockCardBtn").textContent = "Locking...";
+    $("lockCardBtn").disabled = true;
+    setTimeout(() => {
+      isCardLocked = true;
+      $("cardLargeImage").parentElement.classList.add("locked");
+      $("cardStatusText").textContent = "Locked";
+      $("lockCardBtn").style.display = "none";
+      $("unlockCardBtn").style.display = "block";
+      $("lockCardBtn").textContent = "Lock Card";
+      $("lockCardBtn").disabled = false;
+      alert("Card locked");
+    }, 1800);
+  }
+};
+
+$("unlockCardBtn").onclick = () => {
+  if (confirm("Unlock card?")) {
+    $("unlockCardBtn").textContent = "Unlocking...";
+    $("unlockCardBtn").disabled = true;
+    setTimeout(() => {
+      isCardLocked = false;
+      $("cardLargeImage").parentElement.classList.remove("locked");
+      $("cardStatusText").textContent = "Active";
+      $("unlockCardBtn").style.display = "none";
+      $("lockCardBtn").style.display = "block";
+      $("unlockCardBtn").textContent = "Unlock Card";
+      $("unlockCardBtn").disabled = false;
+      alert("Card unlocked");
+    }, 1500);
+  }
+};
+
+// === PAYMENTS ===
+$("makePaymentLink").onclick = () => $("paymentModal").style.display = "flex";
+$("closePayment").onclick = () => $("paymentModal").style.display = "none";
+$("confirmPayment").onclick = () => {
+  const amt = parseFloat($("paymentAmount").value);
+  const acc = $("accountNumber").value.trim();
+  const rec = $("recipientName").value.trim();
+  if (isNaN(amt) || amt <= 0 || !acc || !rec) {
+    alert("Please fill in all fields correctly");
+    return;
+  }
+  if (amt > currentBalance) {
+    alert("Insufficient funds");
+    return;
+  }
+  currentBalance -= amt;
+  $("currentBalance").textContent = `$${currentBalance.toLocaleString("en-US",{minimumFractionDigits:2})}`;
+  const d = new Date();
+  const date = d.toLocaleDateString("en-US",{day:"numeric",month:"short"});
+  const time = d.toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit"});
+  const html = `
+    <div class="transaction">
+      <div class="transaction-header">
+        <div class="trans-left">
+          <div class="trans-icon"><i class="fa-solid fa-arrow-up"></i></div>
+          <div><strong>Transfer to ${rec}</strong><div class="trans-date">${date}</div></div>
+        </div>
+        <div style="text-align:right">
+          <span class="trans-amount negative">-$${amt.toLocaleString("en-US",{minimumFractionDigits:2})}</span><br>
+          <span class="completed">Completed</span>
+        </div>
+        <i class="fas fa-chevron-down trans-arrow"></i>
+      </div>
+      <div class="trans-details">
+        <div class="trans-detail"><strong>Time:</strong> ${time}</div>
+        <div class="trans-detail"><strong>Account:</strong> ${acc}</div>
+        <div class="trans-detail"><strong>Recipient:</strong> ${rec}</div>
+      </div>
+    </div>`;
+  $("transactionsList").insertAdjacentHTML("afterbegin", html);
+  alert(`Transfer of $${amt.toLocaleString("en-US",{minimumFractionDigits:2})} completed!`);
+  $("paymentAmount").value = $("accountNumber").value = $("recipientName").value = "";
+  $("paymentModal").style.display = "none";
+};
+
+// === SPENDING CHART ===
+function initSpendingChart() {
+  const ctx = $("spendingChart").getContext('2d');
+  new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Entertainment / Attractions', 'Luxury Shopping / Clothing', 'Travel / Vacations', 'Food / Restaurants', 'Other / Miscellaneous'],
+      datasets: [{
+        data: [17345, 45000, 30000, 8000, 24355],
+        backgroundColor: ['#36A2EB','#FF6384','#FFCE56','#4BC0C0','#9966FF'],
+        borderWidth: 6,
+        borderColor: '#001f5c'
+      }]
+    },
+    options: {
+      cutout: '70%',
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 2000, easing: 'easeOutBounce' },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => `$${ctx.parsed.toLocaleString()}` } }
+      }
+    }
+  });
+}
+
+// === OFFERS ===
+const offersData = {
+  all: [
+    {logo: 'Equinox', title: 'Equinox', desc: 'Spend $39.99 or more, get $15 back. Up to 3 times (total of $45).', expire: 'Online only • Expires 04/30/22'},
+    {logo: 'Knix', title: 'Knix - Intimates & Loungewear', desc: 'Spend $75 or more, get $25 back', expire: 'Online only • Expires 04/30/22'}
+  ],
+  services: [
+    {logo: 'Equinox', title: 'Equinox', desc: 'Spend $39.99 or more, get $15 back. Up to 3 times.', expire: 'Expires 04/30/22'},
+    {logo: 'Uber', title: 'Uber', desc: 'Get $10 back on rides over $20.', expire: 'Expires 05/15/22'},
+    {logo: 'Netflix', title: 'Netflix', desc: 'Spend $13.99 or more, get $5 back monthly.', expire: 'Expires 06/01/22'}
+  ],
+  shopping: [
+    {logo: 'Walmart', title: 'Walmart', desc: 'Spend $50 or more, get $10 back.', expire: 'Expires 04/30/22'},
+    {logo: 'Target', title: 'Target', desc: 'Spend $75 or more, get $15 back.', expire: 'Expires 05/15/22'},
+    {logo: 'Cartier', title: 'Cartier', desc: 'Spend $500 or more, get $100 back.', expire: 'Expires 06/01/22'},
+    {logo: 'Zara', title: 'Zara', desc: 'Spend $100 or more, get $20 back.', expire: 'Expires 05/20/22'},
+    {logo: 'H&M', title: 'H&M', desc: 'Spend $50 or more, get $10 back.', expire: 'Expires 05/10/22'}
+  ],
+  dining: [
+    {logo: 'Janina Adamus', title: 'Janina Adamus Dinner House', desc: 'Spend $30 or more, get $10 back.', expire: 'Expires 05/15/22'},
+    {logo: 'Portobello', title: 'Portobello Ristorante', desc: 'Spend $50 or more, get $15 back.', expire: 'Expires 05/20/22'},
+    {logo: 'Old Tree', title: 'Old Tree Villa & Restaurant', desc: 'Spend $40 or more, get $10 back.', expire: 'Expires 05/10/22'},
+    {logo: 'Stone Cafe', title: 'Stone Cafe Bar & Restaurant', desc: 'Spend $25 or more, get $5 back.', expire: 'Expires 05/25/22'},
+    {logo: 'Molo', title: 'Molo Restauracja', desc: 'Spend $60 or more, get $20 back.', expire: 'Expires 05/30/22'},
+    {logo: 'Kurna Chata', title: 'Kurna Chata', desc: 'Spend $35 or more, get $10 back.', expire: 'Expires 05/15/22'},
+    {logo: 'Pod Papugami', title: 'Pod Papugami Restauracja', desc: 'Spend $50 or more, get $15 back.', expire: 'Expires 05/20/22'}
+  ]
+};
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    updateOffers(btn.dataset.filter);
+  };
+});
+
+function updateOffers(filter) {
+  const list = $("offersList");
+  list.innerHTML = '';
+  const offers = offersData[filter] || offersData.all;
+  
+  offers.forEach(o => {
+    const html = `
+      <div class="offer-item">
+        <div class="offer-logo">${o.logo}</div>
+        <div class="offer-content">
+          <div class="offer-title">${o.title}</div>
+          <div class="offer-desc">${o.desc}</div>
+          <div class="offer-expire">${o.expire}</div>
+        </div>
+        <div class="offer-add-btn">+</div>
+      </div>`;
+    list.insertAdjacentHTML('beforeend', html);
+  });
+}
+
+updateOffers('all');
+
+$("exploreNearby").onclick = () => {
+  $("loadingSpinner").style.display = "block";
+  $("offersList").style.display = "none";
+  setTimeout(() => {
+    $("loadingSpinner").style.display = "none";
+    $("nearby-map-container").style.display = "block";
+  }, 2000);
+};
+
+// === PRIVACY PREFERENCES ===
+function openPrivacyPreferences() {
+  showScreen(document.getElementById("privacy"));
+  
+  Object.keys(privacySettings).forEach(key => {
+    const toggles = document.querySelectorAll(`.toggle-container[onclick*="${key}"]`);
+    toggles.forEach(toggle => {
+      const toggleSwitch = toggle.querySelector('.toggle-switch');
+      if (privacySettings[key]) {
+        toggle.classList.add('on');
+        toggleSwitch.classList.add('on');
+      } else {
+        toggle.classList.remove('on');
+        toggleSwitch.classList.remove('on');
+      }
+    });
+  });
+}
+
+function goBackToAccount() {
+  showScreen(document.getElementById("account"));
+  document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+  document.querySelector('.nav-item[data-screen="account"]').classList.add("active");
+}
+
+function toggleSetting(element, settingKey) {
+  const toggleSwitch = element.querySelector('.toggle-switch');
+  const isOn = toggleSwitch.classList.contains('on');
+  
+  if (isOn) {
+    toggleSwitch.classList.remove('on');
+    element.classList.remove('on');
+    privacySettings[settingKey] = false;
+  } else {
+    toggleSwitch.classList.add('on');
+    element.classList.add('on');
+    privacySettings[settingKey] = true;
+  }
+  
+  localStorage.setItem('amexPrivacySettings', JSON.stringify(privacySettings));
+}
+
+function loadPrivacySettings() {
+  const saved = localStorage.getItem('amexPrivacySettings');
+  if (saved) {
+    try {
+      privacySettings = JSON.parse(saved);
+    } catch (e) {
+      console.log('Error loading privacy settings');
+    }
+  }
+}
+
+// === SUPPORT FUNCTIONS ===
+function openContactUs() {
+  window.open('https://www.americanexpress.com/en-pl/business/corporate/programme-administrator-information/', '_blank');
+}
+
+function openHelpCenter() {
+  window.open('https://www.americanexpress.com/en-pl/business/corporate/programme-administrator-information/', '_blank');
+}
+
+// === CONFIRM CARD FUNCTIONS ===
+function openConfirmCardModal() {
+  selectedConfirmOption = null;
+  document.querySelectorAll('.confirm-option').forEach(opt => {
+    opt.classList.remove('selected');
+  });
+  $("pinInputContainer").style.display = "none";
+  $("pinSubmitBtn").style.display = "none";
+  $("pinInput").value = "";
+  
+  $("confirmCardModal").style.display = "flex";
+}
+
+function selectConfirmOption(option) {
+  selectedConfirmOption = option;
+  
+  document.querySelectorAll('.confirm-option').forEach(opt => {
+    opt.classList.remove('selected');
+  });
+  document.querySelector(`.confirm-option[data-option="${option}"]`).classList.add('selected');
+  
+  if (option === 'confirm') {
+    $("pinInputContainer").style.display = "block";
+    $("pinSubmitBtn").style.display = "block";
+  } else {
+    $("pinInputContainer").style.display = "none";
+    $("pinSubmitBtn").style.display = "none";
+    
+    setTimeout(() => {
+      alert("Adding new card...\nPlease follow the on-screen instructions to add your new card.");
+      $("confirmCardModal").style.display = "none";
+    }, 500);
+  }
+}
+
+function formatPinInput() {
+  const pinInput = $("pinInput");
+  let value = pinInput.value.replace(/\D/g, '');
+  if (value.length > 4) {
+    value = value.substring(0, 4);
+  }
+  pinInput.value = value;
+}
+
+function verifyPin() {
+  const enteredPin = $("pinInput").value;
+  
+  if (enteredPin.length !== 4) {
+    alert("Please enter a 4-digit PIN");
+    return;
+  }
+  
+  if (enteredPin === CORRECT_PIN) {
+    $("pinSubmitBtn").textContent = "Verifying...";
+    $("pinSubmitBtn").disabled = true;
+    
+    setTimeout(() => {
+      alert("PIN verified successfully!\nYour card has been confirmed and connected to this account.");
+      $("pinSubmitBtn").textContent = "Confirm PIN";
+      $("pinSubmitBtn").disabled = false;
+      $("confirmCardModal").style.display = "none";
+    }, 1500);
+  } else {
+    alert("Incorrect PIN. Please try again.");
+    $("pinInput").value = "";
+    $("pinInput").focus();
+  }
+}
+
+$("closeConfirmModal").onclick = () => $("confirmCardModal").style.display = "none";
+
+// === INITIALIZATION ===
+showScreen(document.getElementById("login")); // Startujemy od loginu
+
+document.querySelector('[data-screen="statements"]').onclick = () => {
+  showScreen(document.getElementById("statements"));
+  setTimeout(initSpendingChart, 300);
+};
+
+// Load saved data
+loadCard();
+loadPrivacySettings();
+
+// === PWA Service Worker ===
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .then(reg => console.log('Service Worker zarejestrowany'))
+      .catch(err => console.log('Błąd rejestracji SW:', err));
+  });
+}
+</script>
+</body>
+</html>
